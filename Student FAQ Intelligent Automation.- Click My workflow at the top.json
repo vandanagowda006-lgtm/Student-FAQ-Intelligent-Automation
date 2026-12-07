@@ -1,0 +1,275 @@
+{
+  "name": "Student FAQ Intelligent Automation.- Click My workflow at the top.",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "student-faq",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "86a2fb25-046b-4a4b-b7cb-db63e49c17e6",
+      "name": "Webhook",
+      "webhookId": "9ae03f07-2443-4b0a-b8bf-6bbec439f2d2"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => ({\n  json: {\n    ...item.json,\n    question: item.json.body?.question || item.json.question,\n    isValid: !!(item.json.body?.question || item.json.question)\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "cd728a93-2b89-4a85-b3a4-4da8715800de",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8016aab6-d37e-48e3-aa31-fb827e2920cd",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        272,
+        0
+      ],
+      "id": "31ae8da9-5670-4542-9b9d-1c4768ed268d",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/chat",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "=\n{{ JSON.stringify({\n  model: \"llama3.2\",\n  format: \"json\",\n  messages: [\n    {\n      role: \"system\",\n      content: \"You are a college Student FAQ assistant. Return ONLY valid JSON with these fields: category, confidence, answer, priority, needs_human. Confidence must be a number between 0 and 1. Priority must be low, medium, or high. needs_human must be true or false. Use these fictional college FAQs: Attendance: minimum 75% attendance is required for semester examinations. Leave: submit a leave application to the class tutor. Exam timetable: announced by examination department. Fees: contact accounts office. ID card: students must carry their college ID card. Library: books can be borrowed using college ID card. Results: published on official student portal. For unknown questions, use confidence 0.3 and needs_human true. For complaints, emergencies, sensitive matters, or requests to speak to a human, set needs_human true. For normal FAQ questions, answer directly. Example: {\\\"category\\\":\\\"attendance\\\",\\\"confidence\\\":0.95,\\\"answer\\\":\\\"Students must maintain at least 75% attendance to be eligible for semester examinations.\\\",\\\"priority\\\":\\\"low\\\",\\\"needs_human\\\":false}\"\n    },\n    {\n      role: \"user\",\n      content: $json.question\n    }\n  ],\n  stream: false\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        496,
+        -96
+      ],
+      "id": "c7da2e5e-4725-4d97-97a0-d13c3e08cf3c",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst response = $input.first().json;\n\nconst original = $('Code in JavaScript').first().json;\n\nlet aiResult;\n\ntry {\n  const content = response.message?.content || '{}';\n  aiResult = JSON.parse(content);\n} catch (error) {\n  aiResult = null;\n}\n\nconst valid =\n  aiResult &&\n  typeof aiResult.category === 'string' &&\n  typeof aiResult.answer === 'string' &&\n  typeof aiResult.confidence === 'number' &&\n  aiResult.confidence >= 0 &&\n  aiResult.confidence <= 1 &&\n  ['low', 'medium', 'high'].includes(aiResult.priority) &&\n  typeof aiResult.needs_human === 'boolean';\n\nconst needsEscalation =\n  !valid ||\n  aiResult.needs_human ||\n  aiResult.confidence < 0.7;\n\nreturn [{\n  json: {\n    question: original.question,\n    category: valid ? aiResult.category : 'unknown',\n    confidence: valid ? aiResult.confidence : 0,\n    answer: valid ? aiResult.answer : 'Unable to generate a reliable answer. Please contact college administration.',\n    priority: valid ? aiResult.priority : 'high',\n    needsEscalation: needsEscalation\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -96
+      ],
+      "id": "46e86790-5212-40ae-a59a-64e242af7527",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "dfdbfacf-c238-4f16-99b5-3c3d0f37e077",
+              "leftValue": "={{ $json.needsEscalation }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        944,
+        -96
+      ],
+      "id": "0cf41197-787c-4aaa-b342-40b8cbbefbfa",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  \"status\": \"success\",\n  \"question\": $json.question,\n  \"category\": $json.category,\n  \"confidence\": $json.confidence,\n  \"answer\": $json.answer,\n  \"priority\": $json.priority,\n  \"needs_human\": false\n} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1168,
+        0
+      ],
+      "id": "0d1b7da5-66f7-47d1-8a68-ab375c3989c1",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  \"status\": \"escalation_required\",\n  \"question\": $json.question,\n  \"category\": $json.category,\n  \"confidence\": $json.confidence,\n  \"priority\": $json.priority,\n  \"needs_human\": true,\n  \"message\": \"Your question requires human assistance. Please contact your college administration for further support.\"\n} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1168,
+        -192
+      ],
+      "id": "587350aa-f51a-461a-abde-cbb20a899587",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  \"status\": \"invalid\",\n  \"message\": \"Please enter a valid student question.\"\n} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        496,
+        96
+      ],
+      "id": "bd69e04e-cca8-4a4a-a790-831898f3ba96",
+      "name": "Respond to Webhook2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "31530199-4d24-42de-84ad-a1aa78043b78",
+  "meta": {
+    "instanceId": "7d88d02132ab336ac531a32ed327e75908310f2a9fc55218a3a49c89cb94977c"
+  },
+  "nodeGroups": [],
+  "id": "AZu9DTHGneDkozgt",
+  "tags": []
+}
